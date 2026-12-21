@@ -58,11 +58,20 @@ export function importedPackages(code) {
 const isRuntimeModule = (spec) => /^(bun|bun:.*|cloudflare:.*|jsr:.*|npm:.*|deno|deno:.*|node:.*)$/.test(spec);
 const isPlaceholderModule = (spec) => /\.\.\.|…|\$|[<>{}]/.test(spec);
 
+// Only allow registry names and tags or semver ranges for requested packages.
+export function registrySpec(name, version) {
+  if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(name) ||
+      typeof version !== 'string' || !/^[a-z0-9.*~^<>=][a-z0-9.*~^<>=+ |_-]*$/i.test(version)) {
+    throw new Error('Expected a registry package name and version, range, or tag');
+  }
+  return name + '@' + version;
+}
+
 /** Installs every package the snippets need, at the latest version (or as pinned). */
 export function installPackages(workDir, packages, pins = {}) {
   fs.mkdirSync(workDir, { recursive: true });
   fs.writeFileSync(path.join(workDir, 'package.json'), JSON.stringify({ name: 'scan-work', private: true, type: 'module' }, null, 2));
-  const specs = packages.map((p) => (pins[p] ? `${p}@${pins[p]}` : `${p}@latest`));
+  const specs = packages.map((p) => (registrySpec(p, Object.hasOwn(pins, p) ? pins[p] : "latest")));
   specs.push('@types/node@latest');
   // React examples need React's type package, or every component looks wrong to the checker.
   if (packages.includes('react') || packages.includes('react-dom') || packages.includes('next') || packages.includes('react-native')) {
@@ -75,7 +84,7 @@ export function installPackages(workDir, packages, pins = {}) {
     // One bad package name (often a typo in the docs) shouldn't stop the scan.
     // Drop the names npm doesn't know and retry together; only then fall back to one by one.
     const known = specs.filter((spec) => {
-      if (existsOnNpm(spec)) return true;
+      if (existsOnNpm(spec, workDir)) return true;
       failed.push(spec.replace(/@[^@]*$/, ''));
       return false;
     });
@@ -108,6 +117,7 @@ function installMissingPeers(workDir, packages) {
       let pkg;
       try { pkg = JSON.parse(fs.readFileSync(path.join(nm, p, 'package.json'), 'utf8')); } catch { continue; }
       for (const [name, range] of Object.entries(pkg.peerDependencies || {})) {
+        registrySpec(name, range);
         if (pkg.peerDependenciesMeta?.[name]?.optional) continue;
         if (!fs.existsSync(path.join(nm, name))) missing.set(name, range);
       }
@@ -121,15 +131,15 @@ function installMissingPeers(workDir, packages) {
   }
 }
 
-function existsOnNpm(spec) {
+function existsOnNpm(spec, cwd) {
   try {
-    execFileSync('npm', ['view', spec, 'version', '--loglevel=error'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
+    execFileSync('npm', ['view', spec, 'version', '--loglevel=error'], { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
     return true;
   } catch { return false; }
 }
 
 function run(cwd, specs) {
-  execFileSync('npm', ['install', '--no-fund', '--no-audit', '--legacy-peer-deps', '--loglevel=error', ...specs], { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
+  execFileSync('npm', ['install', '--ignore-scripts', '--no-fund', '--no-audit', '--legacy-peer-deps', '--loglevel=error', ...specs], { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
 /** Type-checks all snippets in one TypeScript program; returns results per snippet.

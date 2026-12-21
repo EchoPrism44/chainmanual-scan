@@ -9,6 +9,7 @@ const args = [env.DC_PATH || 'docs'];
 for (const pin of lines(env.DC_PINS)) args.push('--pin', pin);
 if (env.DC_VERSIONS_FROM) args.push('--versions-from', env.DC_VERSIONS_FROM);
 for (const glob of lines(env.DC_EXCLUDE)) args.push('--exclude', glob);
+if (env.DC_FAIL_ON_EMPTY === 'true') args.push('--fail-on-empty');
 args.push('--fail-on', env.DC_FAIL_ON || 'broken');
 args.push('--report-dir', env.DC_REPORT_DIR || 'docs-check-report');
 

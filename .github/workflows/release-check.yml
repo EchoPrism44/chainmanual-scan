@@ -1,0 +1,40 @@
+name: Release checks
+on:
+  push:
+    branches: [main, release/prepare-v0.1.0]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Create a small consumer guide
+        run: |
+          mkdir smoke-docs
+          cat > smoke-docs/demo.md <<'EOF'
+          ```ts
+          import { version } from 'typescript';
+          version.toUpperCase();
+          ```
+          EOF
+      - uses: ./
+        id: smoke
+        with:
+          path: smoke-docs
+          pins: typescript=5.6.3
+          fail-on-empty: 'true'
+      - run: |
+          test "${{ steps.smoke.outputs.passed }}" = 1
+          test -s docs-check-report/report.md
+          test -s docs-check-report/report.json

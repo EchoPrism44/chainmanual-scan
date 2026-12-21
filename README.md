@@ -31,6 +31,8 @@ on:
 
 jobs:
   check:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +51,7 @@ A fuller version, which also keeps the report as a download, is in [examples/doc
 | `pins` | | Check some packages against a set version or range, one per line: `viem=2.21.0` |
 | `versions-from` | | A `package.json` to take versions from. Use this to check against the versions you support instead of the latest. |
 | `exclude` | | Files to leave out, one glob per line, relative to `path`: `versioned_docs/**` |
+| `fail-on-empty` | `false` | Set to `true` to fail when zero examples are checkable, even with `fail-on: never`. Both reports are still written. |
 | `fail-on` | `broken` | `broken`: fail when an example is broken. `review`: also fail on examples that need a look. `never`: report only. |
 | `report-dir` | `docs-check-report` | Where `report.md` and `report.json` are written. |
 | `node-version` | `22` | Node.js version. |
@@ -83,6 +86,14 @@ In MDX, use `{/* docs-check: skip */}`.
 | **OK** | Type-checks cleanly. |
 
 Errors that only come from strict mode ("this might be undefined"), imports of your own local files, and placeholder calls like `init({ /* ... */ })` aren't counted as breaks.
+
+## Running checks safely
+
+Use a disposable runner with read-only permissions and no secrets. The scanner
+sends package names to npm and downloads dependencies with lifecycle scripts
+disabled. Only scan examples whose package names can be shared with the registry.
+Use registry names and tags or semver ranges for pins. Packages that require
+install scripts may need manual review.
 
 ## What it doesn't do
 

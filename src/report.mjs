@@ -89,7 +89,7 @@ export function reportToGitHub({ root, results, counts, checked, skipped, versio
   if (process.env.GITHUB_STEP_SUMMARY) {
     const s = [];
     s.push('## Docs code check', '');
-    s.push(counts.broken ? `**${counts.broken} of ${checked} checkable examples are broken.**` : `**All ${checked} checkable examples passed.**`, '');
+    s.push(!checked ? '**No checkable examples.**' : counts.broken ? `**${counts.broken} of ${checked} checkable examples are broken.**` : counts.review ? `**${counts.review} examples need review.**` : `**All ${checked} checkable examples passed.**`, '');
     s.push(`OK: ${counts.pass} · Broken: ${counts.broken} · Needs review: ${counts.review} · Fragments not checked alone: ${counts.incomplete}${skipped ? ` · Skipped on purpose: ${skipped}` : ''}`, '');
     if (list.length) {
       s.push('| Result | Where | Why |', '| --- | --- | --- |');

@@ -66,7 +66,7 @@ function* walk(dir) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) yield* walk(full);
-    else if (DOC_EXT.has(path.extname(entry.name).toLowerCase())) yield full;
+    else if (entry.isFile() && DOC_EXT.has(path.extname(entry.name).toLowerCase())) yield full;
   }
 }
 

@@ -1,16 +1,31 @@
 {
-  "name": "docs-check",
+  "name": "chainmanual-scan",
   "version": "0.1.0",
-  "description": "Find JavaScript and TypeScript examples in your docs that no longer work with the packages developers install today.",
+  "description": "ChainManual Scan checks Markdown and MDX JavaScript and TypeScript examples against SDK declarations.",
   "license": "Apache-2.0",
   "type": "module",
-  "bin": { "docs-check": "src/cli.mjs" },
-  "engines": { "node": ">=20" },
+  "bin": {
+    "docs-check": "src/cli.mjs",
+    "chainmanual-scan": "src/cli.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "check": "node src/cli.mjs",
-    "test": "node --test test/unit.test.mjs"
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
   },
   "dependencies": {
     "typescript": "5.6.3"
-  }
+  },
+  "author": "Vivek Mishra",
+  "repository": "github:EchoPrism44/docs-check",
+  "files": [
+    "src",
+    "action.yml",
+    "examples",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ]
 }

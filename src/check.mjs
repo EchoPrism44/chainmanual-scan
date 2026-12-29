@@ -58,11 +58,20 @@ export function importedPackages(code) {
 const isRuntimeModule = (spec) => /^(bun|bun:.*|cloudflare:.*|jsr:.*|npm:.*|deno|deno:.*|node:.*)$/.test(spec);
 const isPlaceholderModule = (spec) => /\.\.\.|…|\$|[<>{}]/.test(spec);
 
+// Only allow registry names and tags or semver ranges for requested packages.
+export function registrySpec(name, version) {
+  if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(name) ||
+      typeof version !== 'string' || !/^[a-z0-9.*~^<>=][a-z0-9.*~^<>=+ |_-]*$/i.test(version)) {
+    throw new Error('Expected a registry package name and version, range, or tag');
+  }
+  return name + '@' + version;
+}
+
 /** Installs every package the snippets need, at the latest version (or as pinned). */
 export function installPackages(workDir, packages, pins = {}) {
   fs.mkdirSync(workDir, { recursive: true });
   fs.writeFileSync(path.join(workDir, 'package.json'), JSON.stringify({ name: 'scan-work', private: true, type: 'module' }, null, 2));
-  const specs = packages.map((p) => (pins[p] ? `${p}@${pins[p]}` : `${p}@latest`));
+  const specs = packages.map((p) => (registrySpec(p, Object.hasOwn(pins, p) ? pins[p] : "latest")));
   specs.push('@types/node@latest');
   // React examples need React's type package, or every component looks wrong to the checker.
   if (packages.includes('react') || packages.includes('react-dom') || packages.includes('next') || packages.includes('react-native')) {
@@ -75,7 +84,7 @@ export function installPackages(workDir, packages, pins = {}) {
     // One bad package name (often a typo in the docs) shouldn't stop the scan.
     // Drop the names npm doesn't know and retry together; only then fall back to one by one.
     const known = specs.filter((spec) => {
-      if (existsOnNpm(spec)) return true;
+      if (existsOnNpm(spec, workDir)) return true;
       failed.push(spec.replace(/@[^@]*$/, ''));
       return false;
     });
@@ -108,6 +117,7 @@ function installMissingPeers(workDir, packages) {
       let pkg;
       try { pkg = JSON.parse(fs.readFileSync(path.join(nm, p, 'package.json'), 'utf8')); } catch { continue; }
       for (const [name, range] of Object.entries(pkg.peerDependencies || {})) {
+        registrySpec(name, range);
         if (pkg.peerDependenciesMeta?.[name]?.optional) continue;
         if (!fs.existsSync(path.join(nm, name))) missing.set(name, range);
       }
@@ -121,15 +131,15 @@ function installMissingPeers(workDir, packages) {
   }
 }
 
-function existsOnNpm(spec) {
+function existsOnNpm(spec, cwd) {
   try {
-    execFileSync('npm', ['view', spec, 'version', '--loglevel=error'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
+    execFileSync('npm', ['view', spec, 'version', '--loglevel=error'], { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
     return true;
   } catch { return false; }
 }
 
 function run(cwd, specs) {
-  execFileSync('npm', ['install', '--no-fund', '--no-audit', '--legacy-peer-deps', '--loglevel=error', ...specs], { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
+  execFileSync('npm', ['install', '--ignore-scripts', '--no-fund', '--no-audit', '--legacy-peer-deps', '--loglevel=error', ...specs], { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
 /** Type-checks all snippets in one TypeScript program; returns results per snippet.
@@ -139,6 +149,8 @@ export function typeCheck(workDir, snippets, { dirName = 'snippets' } = {}) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
 
+  // Keep NodeNext in ESM mode even when called outside the CLI.
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
   const files = snippets.map((s, i) => {
     // Blocks labelled "ts"/"js" sometimes contain React markup; those need the tsx/jsx extension.
     const hasMarkup = /<\/[A-Za-z][\w.]*\s*>|<[A-Z][\w.]*[^<>]*\/>|<>|return\s*\(?\s*<[A-Za-z]|=>\s*\(?\s*<[A-Z]/.test(s.code);
@@ -149,11 +161,33 @@ export function typeCheck(workDir, snippets, { dirName = 'snippets' } = {}) {
     return file;
   });
 
+  const bundler = checkProfile(workDir, files, ts.ModuleKind.ESNext, ts.ModuleResolutionKind.Bundler);
+  const node = checkProfile(workDir, files, ts.ModuleKind.NodeNext, ts.ModuleResolutionKind.NodeNext);
+  return snippets.map((snippet, i) => {
+    const issues = [];
+    for (const [key, issue] of bundler[i]) {
+      issues.push(node[i].has(key) ? issue : profileIssue(issue, 'Bundler'));
+    }
+    for (const [key, issue] of node[i]) {
+      if (!bundler[i].has(key)) issues.push(profileIssue(issue, 'NodeNext'));
+    }
+    return { ...snippet, tempFile: files[i], issues, status: classify(snippet, issues) };
+  });
+}
+
+// A failure confined to one compiler configuration needs a human to confirm
+// the intended environment. Preserve the diagnostic without claiming SDK drift.
+function profileIssue(issue, profile) {
+  return { ...issue, profile, kind: issue.kind === 'incomplete' ? 'incomplete' : 'other',
+    hint: profile + ' only (TS' + issue.code + ') — check module configuration' };
+}
+
+function checkProfile(workDir, files, module, moduleResolution) {
   // Each example is checked twice: with TypeScript's strict setting on and off.
   // The strict pass is the one that counts, because SDKs like viem are designed for strict
   // mode and their types misbehave without it. The loose pass is only used to filter out
   // strict-mode nitpicks ("might be undefined") that would not stop the example running.
-  const options = (strict) => compilerOptions(workDir, strict);
+  const options = strict => ({ ...compilerOptions(workDir, strict), module, moduleResolution });
   const diagKey = (d) => `${d.code}:${d.start}`;
 
   // Pass 1 (loose): remember which errors it reports, then let the program go to free memory.
@@ -174,21 +208,22 @@ export function typeCheck(workDir, snippets, { dirName = 'snippets' } = {}) {
     const diags = [...program.getSyntacticDiagnostics(sf), ...program.getSemanticDiagnostics(sf)]
       .filter((d) => !isNotABreak(d) && (looseSeen[i].has(diagKey(d)) || !isStrictNitpick(d)));
     const gaps = placeholderCalls(sf);
-    const issues = diags.filter((d) => !isLocalImportError(d) && !isPlaceholderError(d, gaps)).map((d) => {
+    const hostProperties = missingHostProperties(sf, program, diags);
+    return new Map(diags.filter((d) => !isLocalImportError(d) && !isPlaceholderError(d, gaps)).map((d) => {
+      const host = hostProperties.has(d.start) && d.code === 2339;
       const { line } = d.file && d.start != null ? d.file.getLineAndCharacterOfPosition(d.start) : { line: 0 };
-      return {
+      return [diagKey(d), {
         code: d.code,
         line: line + 1,
-        kind: notInstalled(d, workDir) || needsGeneratedCode(d) ? 'other' : BREAK_CODES.has(d.code) ? 'break' : INCOMPLETE_CODES.has(d.code) ? 'incomplete' : 'other',
-        hint: notInstalled(d, workDir) ? 'Package could not be installed, so this was not checked'
+        kind: host || notInstalled(d, workDir) || needsGeneratedCode(d) ? 'other' : BREAK_CODES.has(d.code) ? 'break' : INCOMPLETE_CODES.has(d.code) ? 'incomplete' : 'other',
+        hint: host ? 'Check host environment types (wallet injection or build tooling)' : notInstalled(d, workDir) ? 'Package could not be installed, so this was not checked'
           : needsGeneratedCode(d) ? 'Depends on code the framework generates in a real project (not available here)'
           : BREAK_CODES.get(d.code) || null,
         message: ts.flattenDiagnosticMessageText(d.messageText, '\n').split('\n')[0].replaceAll(path.join(workDir, 'node_modules') + path.sep, ''),
         // The full explanation (TypeScript often adds "did you mean ..." lines); the fix loop shows it to the AI.
         detail: ts.flattenDiagnosticMessageText(d.messageText, '\n').replaceAll(path.join(workDir, 'node_modules') + path.sep, '').slice(0, 1500),
-      };
-    });
-    return { ...snippets[i], tempFile: file, issues, status: classify(snippets[i], issues) };
+      }];
+    }));
   });
 }
 
@@ -219,6 +254,31 @@ export function compilerOptions(workDir, strict) {
     typeRoots: [path.join(workDir, 'node_modules', '@types')],
     baseUrl: workDir,
   };
+}
+
+// A browser extension or bundler can supply properties absent from lib.dom.
+// Keep these visible for review. A local SDK variable named window still counts.
+function missingHostProperties(sf, program, diagnostics) {
+  const positions = new Set();
+  if (!diagnostics.some(d => d.code === 2339)) return positions;
+  const checker = program.getTypeChecker();
+  function visit(node) {
+    if (ts.isPropertyAccessExpression(node)) {
+      const receiver = node.expression;
+      if (ts.isMetaProperty(receiver) && receiver.keywordToken === ts.SyntaxKind.ImportKeyword
+          && node.name.text === 'env') {
+        positions.add(node.name.getStart(sf));
+      } else if (ts.isIdentifier(receiver) && receiver.text === 'window') {
+        const decl = checker.getSymbolAtLocation(receiver)?.valueDeclaration;
+        if (decl && program.isSourceFileDefaultLibrary(decl.getSourceFile())) {
+          positions.add(node.name.getStart(sf));
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+  return positions;
 }
 
 // "Cannot find module './setup'" just means the example imports another file from

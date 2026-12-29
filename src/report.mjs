@@ -37,7 +37,7 @@ export function writeReport(outDir, { source, results, versions, failedInstalls,
   const date = new Date().toISOString().slice(0, 10);
 
   const md = [];
-  md.push('# Docs code check', '');
+  md.push('# ChainManual Scan', '');
   md.push(`- **Source:** ${source}`);
   md.push(`- **Date:** ${date}`);
   md.push(`- **Checked against:** ${pinned ? 'the versions you pinned, latest for the rest' : 'the latest published version of every package'}`);
@@ -88,8 +88,8 @@ export function reportToGitHub({ root, results, counts, checked, skipped, versio
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const s = [];
-    s.push('## Docs code check', '');
-    s.push(counts.broken ? `**${counts.broken} of ${checked} checkable examples are broken.**` : `**All ${checked} checkable examples passed.**`, '');
+    s.push('## ChainManual Scan', '');
+    s.push(!checked ? '**No checkable examples.**' : counts.broken ? `**${counts.broken} of ${checked} checkable examples are broken.**` : counts.review ? `**${counts.review} examples need review.**` : `**All ${checked} checkable examples passed.**`, '');
     s.push(`OK: ${counts.pass} · Broken: ${counts.broken} · Needs review: ${counts.review} · Fragments not checked alone: ${counts.incomplete}${skipped ? ` · Skipped on purpose: ${skipped}` : ''}`, '');
     if (list.length) {
       s.push('| Result | Where | Why |', '| --- | --- | --- |');

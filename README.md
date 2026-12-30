@@ -1,12 +1,12 @@
 # ChainManual Scan
 
-Free and open source · Apache 2.0 · v0.1.0 release candidate by Vivek Mishra
+Free and open source · Apache 2.0 · v0.1.0 by Vivek Mishra
 
 The repository and existing command remain `docs-check`. The new CLI alias is `chainmanual-scan`. No model key is needed. ChainManual Fix is a separate private beta.
 
-## Try the candidate
+## Try the scanner
 
-Use Node 22 or 24 and npm. From a checkout of this branch run:
+Use Node 22 or 24 and npm. From a checkout of this repository, run the following commands.
 
 ```sh
 npm ci --ignore-scripts
@@ -14,7 +14,7 @@ npm test
 node src/cli.mjs test/fixtures/docs --exclude 'legacy/**' --fail-on never
 ```
 
-Read `docs-check-report/report.md` or pass `report.json` to an authorized Fix operator with the same docs revision. Fix rechecks the source and dependency versions before proposing drafts. Review the diff, run Scan again and test behavior before accepting an edit.
+Read `docs-check-report/report.md` or open `report.json` in ChainManual Fix with the same docs revision. Review the diff, run Scan again and test behavior before accepting an edit.
 
 An exit status of 1 means your quality gate failed. Status 2 indicates a CLI error. A missing package needs investigation even if the run exited successfully. See [safe use](SECURITY.md).
 
@@ -36,7 +36,7 @@ Most docs checks run when the docs change. But a lot of examples break when noth
 
 ChainManual Scan installs the **latest published version** of every package your examples import, including other projects' packages like wagmi, ethers or a login SDK. Run it weekly and you'll hear about those breaks within days, not when a developer gives up on your quickstart.
 
-## GitHub Actions after the v0.1.0 release
+## GitHub Actions
 
 Add `.github/workflows/docs-check.yml` to your docs repository:
 

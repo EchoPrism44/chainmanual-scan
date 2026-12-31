@@ -2,7 +2,7 @@
 
 Free and open source · Apache 2.0 · v0.1.0 by Vivek Mishra
 
-The repository and existing command remain `docs-check`. The new CLI alias is `chainmanual-scan`. No model key is needed. ChainManual Fix is a separate private beta.
+Use the `chainmanual-scan` CLI or the GitHub Action. No model key is needed. ChainManual Fix is a separate private beta.
 
 ## Try the scanner
 
@@ -38,10 +38,10 @@ ChainManual Scan installs the **latest published version** of every package your
 
 ## GitHub Actions
 
-Add `.github/workflows/docs-check.yml` to your docs repository:
+Add `.github/workflows/chainmanual-scan.yml` to your docs repository:
 
 ```yaml
-name: Docs check
+name: ChainManual Scan
 on:
   pull_request:
     paths: ["docs/**"]
@@ -56,12 +56,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: EchoPrism44/docs-check@v0.1.0
+      - uses: EchoPrism44/chainmanual-scan@v0.1.0
         with:
           path: docs
 ```
 
-A fuller version, which also keeps the report as a download, is in [examples/docs-check.yml](examples/docs-check.yml).
+A fuller version, which also keeps the report as a download, is in [examples/chainmanual-scan.yml](examples/chainmanual-scan.yml).
 
 ## Options
 
@@ -127,8 +127,8 @@ install scripts may need manual review.
 ## Run it locally
 
 ```bash
-git clone https://github.com/EchoPrism44/docs-check
-cd docs-check && npm ci --ignore-scripts
+git clone https://github.com/EchoPrism44/chainmanual-scan
+cd chainmanual-scan && npm ci --ignore-scripts
 node src/cli.mjs ../your-docs-repo/docs
 ```
 

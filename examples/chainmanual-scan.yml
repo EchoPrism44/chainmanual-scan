@@ -1,5 +1,5 @@
-# Copy this file to .github/workflows/docs-check.yml in your docs repository.
-name: Docs check
+# Copy this file to .github/workflows/chainmanual-scan.yml in your docs repository.
+name: ChainManual Scan
 
 on:
   # When the docs change.
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: EchoPrism44/docs-check@v0.1.0
+      - uses: EchoPrism44/chainmanual-scan@v0.1.0
         with:
           path: docs
           # Pages that document an old version on purpose:

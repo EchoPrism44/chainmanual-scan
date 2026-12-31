@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Formerly docs-check. The GitHub repository, action inputs, skip comments, report paths and old CLI alias remain compatible. Added dual compiler checks, host-type review and a JSON handoff to the private Fix beta.
+Use `EchoPrism44/chainmanual-scan@v0.1.0` in GitHub Actions. This release adds dual compiler checks, flags host-specific types for review and exports JSON reports for the private ChainManual Fix beta.
 
 Check JavaScript and TypeScript examples in Markdown and MDX against npm
 packages from the CLI or GitHub Actions. Pin versions to match the SDK your

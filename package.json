@@ -19,7 +19,7 @@
     "typescript": "5.6.3"
   },
   "author": "Vivek Mishra",
-  "repository": "github:EchoPrism44/docs-check",
+  "repository": "github:EchoPrism44/chainmanual-scan",
   "files": [
     "src",
     "action.yml",
